@@ -334,7 +334,6 @@ async function getText(name, optional){
   }
 }
 
-  }
   function useLedger(csv,stopCsv){
     const ledger=parseLedger([csv]);
     if(!ledger.length)throw {code:"format",message:"No ledger rows were found in the CSV."};
