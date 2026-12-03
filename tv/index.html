@@ -151,7 +151,7 @@ const CONFIG={
   // Optional: a CSV in the same folder listing accounts on stop (first column = customer name as shown
   // on the board, or BC customer number C000000). Leave the file out and the stop tile shows "–".
   onStopFile:"TV Board - On Stop.csv",
-  refreshMinutes:15
+  refreshMinutes:10
 };
 // ======================================================================
 (function(){
@@ -305,20 +305,35 @@ const CONFIG={
     return best&&Math.abs(best.d-want)<=10*DAY?best:null;
   }
 
-  // ---------- data: Microsoft Graph (or a file chosen in preview mode) ----------
-  const SCOPES=["Files.Read.All"];
-  const configured=!!(CONFIG.clientId&&CONFIG.tenantId);
-  let pca=null,account=null,preview=false;
-  const graphUrl=name=>"https://graph.microsoft.com/v1.0/drives/"+encodeURIComponent(CONFIG.driveId)+"/root:/"+(CONFIG.folder+"/"+name).split("/").map(encodeURIComponent).join("/")+":/content";
-  async function token(){
-    try{return (await pca.acquireTokenSilent({scopes:SCOPES,account})).accessToken;}
-    catch(e){const err=new Error("Sign-in needed");err.code="signin";throw err;}
-  }
-  async function getText(name,optional){
-    const r=await fetch(graphUrl(name),{headers:{Authorization:"Bearer "+await token()}});
-    if(r.status===404&&optional)return null;
-    if(!r.ok){const err=new Error(r.status===404?"“"+name+"” wasn't found in "+CONFIG.folder+".":r.status===401||r.status===403?"This account can't open the Debtor Reporting folder.":"SharePoint returned "+r.status+".");err.code=r.status===401?"signin":"http";throw err;}
+  // ---------- data: Carlton signage API ----------
+const configured=true;
+let preview=false;
+
+const SIGNAGE_API =
+  "https://function-ageddebtorreport-c6e3fhd0bdekc8e9.uksouth-01.azurewebsites.net/api/signage-data";
+
+async function getText(name, optional){
+  try {
+    const r = await fetch(SIGNAGE_API, {
+      method: "GET",
+      cache: "no-store"
+    });
+
+    if (!r.ok) {
+      throw new Error("Signage API returned " + r.status);
+    }
+
     return await r.text();
+
+  } catch(e) {
+    if(optional) return null;
+
+    const err = new Error("Unable to retrieve live debtor data.");
+    err.code = "http";
+    throw err;
+  }
+}
+
   }
   function useLedger(csv,stopCsv){
     const ledger=parseLedger([csv]);
