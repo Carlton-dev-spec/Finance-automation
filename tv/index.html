@@ -444,7 +444,11 @@ async function getText(name, optional){
   let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(load.state==="ready")drawTvChart();},150);});
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",render);
   setInterval(()=>{const c=$("tvClock");if(c){const n=new Date();c.textContent=n.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});$("tvDay").textContent=n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});}},20000);
-  setInterval(()=>{if(configured&&!preview&&account&&!document.hidden)loadAll(true);},Math.max(5,CONFIG.refreshMinutes)*60000);
+  setInterval(()=>{
+    if(!preview){
+        loadAll(true);
+    }
+},600000);
 
   // ---------- start ----------
   (async()=>{
