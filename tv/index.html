@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en-GB">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Credit Control Board</title>
@@ -24,7 +24,7 @@
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+
 <style>
 :root{
   --green:#31a636; --deep:#006248; --dark:#133d31; --light:#b9d79b;
@@ -89,8 +89,14 @@ body.tvfs-on .tvfs{display:none}
 .tvk.stopk{background:var(--red);border-color:var(--red)}.tvk.stopk h2,.tvk.stopk b{color:#fff}
 .tvgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(10px,1vw,22px);align-items:stretch}
 .tvcol{display:flex;flex-direction:column;gap:clamp(10px,1vw,22px);min-width:0}
-.tvcol .tvp:last-child{flex:1}
-.tvcol .tvt.trunc{font-size:1.08em}
+.tvcol .tvp:last-child{flex:0 0 auto}
+/* Top 10: tighter than the original layout, panel only as tall as its rows */
+.tvgrid>.tvcol{align-self:start}
+.tvcol .tvt.trunc{font-size:1em;line-height:1.25}
+.tvt.trunc th{padding:.28em .5em}
+.tvt.trunc td{padding:.28em .5em}
+.tvt.trunc .tvstop{font-size:.6em;padding:.08em .42em}
+.tvcol .tvp{gap:.4em}
 .tvchartp{min-height:0}
 #tvchart{flex:1;min-width:0}
 #tvchart svg{display:block;width:100%;height:auto}
@@ -135,6 +141,26 @@ body.tvfs-on .tvgrid{flex:1}
 
 @media (max-width:900px){.tvkpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tvgrid{grid-template-columns:1fr}}
 
+
+/* NowSignage compact landscape: reserve enough vertical space for all ten rows. */
+@media (orientation: landscape) and (max-height: 850px) {
+  .wrap{padding:6px 8px}
+  .tv{min-height:calc(100vh - 12px);gap:7px;font-size:clamp(11px,1vw,15px)}
+  .tvhead{padding:8px 12px;gap:8px}
+  .tvtitle{font-size:clamp(20px,2.6vw,34px)}
+  .tvsub,.tvclock span{font-size:.78em}
+  .tvkpis{gap:7px}
+  .tvk{padding:8px 7px!important}
+  .tvk b{font-size:clamp(24px,3vw,42px)}
+  .tvgrid{gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+  .tvp{padding:7px 9px;gap:4px}
+  .tvp h3{font-size:1em}
+  .tvcol .tvt.trunc{font-size:clamp(10px,.92vw,14px);line-height:1.1}
+  .tvt.trunc th{padding:3px 4px}
+  .tvt.trunc td{padding:4px 4px}
+  .tvname{max-width:18em}
+  #tvchart svg{max-height:calc(100vh - 230px)}
+}
 </style>
 </head>
 <body>
@@ -305,35 +331,19 @@ const CONFIG={
     return best&&Math.abs(best.d-want)<=10*DAY?best:null;
   }
 
-  // ---------- data: Carlton signage API ----------
-const configured=true;
-let pca=null, account=true, preview=false;
-
-const SIGNAGE_API =
-  "https://function-ageddebtorreport-c6e3fhd0bdekc8e9.uksouth-01.azurewebsites.net/api/signage-data";
-
-async function getText(name, optional){
-  try {
-    const r = await fetch(SIGNAGE_API, {
-      method: "GET",
-      cache: "no-store"
-    });
-
-    if (!r.ok) {
-      throw new Error("Signage API returned " + r.status);
+  // Signage: use the existing Azure Function, not interactive MSAL.
+  const configured=true;
+  let preview=false;
+  const SIGNAGE_API="https://function-ageddebtorreport-c6e3fhd0bdekc8e9.uksouth-01.azurewebsites.net/api/signage-data";
+  async function getText(name,optional){
+    if(name!==CONFIG.ledgerFile){
+      if(optional)return null;
+      throw new Error("Unsupported data source: "+name);
     }
-
+    const r=await fetch(SIGNAGE_API+"?v="+Date.now(),{cache:"no-store"});
+    if(!r.ok){const e=new Error("Signage API returned "+r.status);e.code="http";throw e;}
     return await r.text();
-
-  } catch(e) {
-    if(optional) return null;
-
-    const err = new Error("Unable to retrieve live debtor data.");
-    err.code = "http";
-    throw err;
   }
-}
-
   function useLedger(csv,stopCsv){
     const ledger=parseLedger([csv]);
     if(!ledger.length)throw {code:"format",message:"No ledger rows were found in the CSV."};
@@ -389,14 +399,15 @@ async function getText(name, optional){
           ${top.map(a=>`<tr><td><div class="tvnm"><b class="tvname">${esc(a.c.name)}</b>${a.stop?'<span class="tvstop">STOP</span>':""}</div></td><td class="n">${fmtK(a.tot)}</td><td class="n od">${fmtK(a.od)}</td>${pv?`<td class="n">${cm(a)}</td>`:""}</tr>`).join("")}
           </tbody></table>
         </section></div>
-        <section class="tvp tvchartp"><h3>Aged debt by period</h3><div id="tvchart"></div></section>
+        <section class="tvp tvchartp"><h3>Aged debt by period <span style="color:var(--muted);font-weight:300;font-size:.8em">· credits and unallocated payments in their due-date bucket</span></h3><div id="tvchart"></div></section>
       </div>
     </div>`;
   }
   function drawTvChart(){
     const el=$("tvchart");if(!el)return;
     const inv=[0,0,0,0,0],cr=[0,0,0,0,0];let pmT=0;
-    ents.forEach(e=>{if(e.b<5)inv[e.b]+=e.amt;else if(e.b===5)cr[e.ab]+=e.amt;else pmT+=e.amt;});
+    // unallocated payments sit in the bucket of their own due date (as credit memos do), so the bars add up to Total debt
+    ents.forEach(e=>{if(e.b<5)inv[e.b]+=e.amt;else if(e.b===5)cr[e.ab]+=e.amt;else{pmT+=e.amt;cr[e.jb]+=e.amt;}});
     const vals=inv.map((v,i)=>v+cr[i]),ids=[0,1,2,3,4];
     el.innerHTML="";const fs=Math.max(12,Math.min(26,innerWidth/90));
     const W=Math.max(320,Math.round(el.clientWidth)),room=innerHeight-el.getBoundingClientRect().top-fs*6.2,H=Math.round(Math.max(260,Math.min(W*.75,room))),pl=fs*4.6,pr=10,pt=fs*2.2,pb=fs*3.2,gap=fs*2;
@@ -444,23 +455,10 @@ async function getText(name, optional){
   let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{if(load.state==="ready")drawTvChart();},150);});
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",render);
   setInterval(()=>{const c=$("tvClock");if(c){const n=new Date();c.textContent=n.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});$("tvDay").textContent=n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});}},20000);
-  setInterval(()=>{
-    if(!preview){
-        loadAll(true);
-    }
-},600000);
+  setInterval(()=>{if(!preview)loadAll(true);},Math.max(5,CONFIG.refreshMinutes)*60000);
 
   // ---------- start ----------
-  (async()=>{
-    if(!configured){load.state="setup";render();return;}
-    if(!window.msal){load.state="error";load.msg="The Microsoft sign-in library didn't load (cdn.jsdelivr.net blocked?).";render();return;}
-    pca=new msal.PublicClientApplication({auth:{clientId:CONFIG.clientId,authority:"https://login.microsoftonline.com/"+CONFIG.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
-    try{const r=await pca.handleRedirectPromise();if(r&&r.account)account=r.account;}catch(e){}
-    account=account||pca.getAllAccounts()[0]||null;
-    if(!account){load.state="signin";render();return;}
-    pca.setActiveAccount(account);
-    loadAll(false);
-  })();
+  loadAll(false);
 })();
 </script>
 </body>
